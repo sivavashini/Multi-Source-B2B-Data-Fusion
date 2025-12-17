@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>B2B Data Fusion Demo</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 24px; }
+      h1 { margin: 0 0 16px; }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .field { display: flex; flex-direction: column; gap: 6px; }
+      label { font-weight: 600; }
+      input[type="text"], textarea { padding: 8px; border: 1px solid #ccc; border-radius: 6px; }
+      textarea { min-height: 120px; }
+      .actions { margin-top: 16px; display: flex; gap: 12px; }
+      button { padding: 10px 14px; border-radius: 6px; border: none; background: #2e6bd9; color: white; cursor: pointer; }
+      button.secondary { background: #666; }
+      pre { background: #f6f8fa; padding: 12px; border-radius: 6px; overflow: auto; }
+      .status { margin-top: 12px; color: #444; }
+    </style>
+  </head>
+  <body>
+    <h1>Multi-Source B2B Data Fusion</h1>
+    <p>Paste company data from multiple sources and fuse into a unified profile.</p>
+
+    <div class="field">
+      <label for="domain">Company Domain</label>
+      <input id="domain" type="text" placeholder="e.g. example.com" />
+    </div>
+
+    <div class="grid">
+      <div class="field">
+        <label for="website">Website Text</label>
+        <textarea id="website" placeholder="Paste website copy..."></textarea>
+      </div>
+      <div class="field">
+        <label for="pdf">PDF Text</label>
+        <textarea id="pdf" placeholder="Paste brochure or PDF text..."></textarea>
+      </div>
+      <div class="field">
+        <label for="jobs">Job Posts (one per line)</label>
+        <textarea id="jobs" placeholder="Paste job descriptions, one per line..."></textarea>
+      </div>
+      <div class="field">
+        <label for="news">News Snippets (one per line)</label>
+        <textarea id="news" placeholder="Paste news excerpts, one per line..."></textarea>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="fuse">Fuse Company Profile</button>
+      <button id="reset" class="secondary">Reset</button>
+    </div>
+
+    <div class="status" id="status"></div>
+    <h2>Response</h2>
+    <pre id="output">(No response yet)</pre>
+
+    <script>
+      const el = (id) => document.getElementById(id);
+
+      function parseLines(text) {
+        return text
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .filter((s) => s.length);
+      }
+
+      el('reset').addEventListener('click', () => {
+        el('domain').value = '';
+        el('website').value = '';
+        el('pdf').value = '';
+        el('jobs').value = '';
+        el('news').value = '';
+        el('status').textContent = '';
+        el('output').textContent = '(No response yet)';
+      });
+
+      el('fuse').addEventListener('click', async () => {
+        const payload = {
+          domain: el('domain').value.trim(),
+          website_text: el('website').value.trim(),
+          pdf_text: el('pdf').value.trim(),
+          job_posts: parseLines(el('jobs').value),
+          news_snippets: parseLines(el('news').value),
+        };
+
+        if (!payload.domain) {
+          el('status').textContent = 'Please enter a company domain.';
+          return;
+        }
+
+        el('status').textContent = 'Fusing profile...';
+        el('output').textContent = '';
+
+        try {
+          const res = await fetch('/fuse', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+
+          if (!res.ok) {
+            const text = await res.text();
+            throw new Error(`HTTP ${res.status}: ${text}`);
+          }
+
+          const data = await res.json();
+          el('status').textContent = 'Fusion complete.';
+          el('output').textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          el('status').textContent = 'Fusion failed.';
+          el('output').textContent = String(err);
+        }
+      });
+    </script>
+  </body>
+</html>
